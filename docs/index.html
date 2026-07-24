@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chatbot — how a retrieval bot picks its answer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#0B1E26; --surface:#112C36; --raise:#163A47; --line:#1E4351;
+  --mint:#DDEDE9; --dim:#7C9FA6; --magenta:#F2508C; --teal:#3FD0C9; --amber:#FFB020;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:var(--void); color:var(--mint);
+  font-family:'IBM Plex Sans',system-ui,sans-serif; font-size:15px; line-height:1.55;
+  min-height:100vh; padding:32px 20px 64px;
+}
+.wrap{max-width:720px;margin:0 auto}
+
+header{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:26px}
+.eyebrow{
+  font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--teal);margin-bottom:14px;
+}
+h1{
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(28px,6vw,42px);
+  line-height:1.05;letter-spacing:-.02em;margin-bottom:12px;
+}
+h1 em{font-style:normal;color:var(--magenta)}
+.sub{color:var(--dim);max-width:52ch}
+
+.stats{display:flex;flex-wrap:wrap;gap:0;margin-top:22px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.stat{flex:1 1 33%;padding:12px 14px;border-right:1px solid var(--line);min-width:110px}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;line-height:1.2}
+.stat span{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+
+#log{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  padding:18px;height:430px;overflow-y:auto;scroll-behavior:smooth;
+}
+.turn{margin-bottom:20px}
+.who{
+  font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--dim);margin-bottom:5px;
+}
+.you .who{color:var(--teal)}
+.bot .who{color:var(--magenta)}
+.msg{white-space:pre-wrap}
+.you .msg{color:var(--mint);opacity:.9}
+
+/* the signature: every reply shows the intent it matched and how sure it was */
+.meter{margin-top:9px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim)}
+.tag{color:var(--mint);background:var(--raise);border:1px solid var(--line);
+  padding:1px 7px;border-radius:3px}
+.tag.none{color:var(--amber);border-color:var(--amber)}
+.bar{flex:1;min-width:90px;height:4px;background:var(--raise);border-radius:2px;overflow:hidden}
+.fill{height:100%;width:0;background:var(--magenta);transition:width .45s cubic-bezier(.2,.8,.2,1)}
+.fill.low{background:var(--amber)}
+.pct{min-width:38px;text-align:right;color:var(--mint)}
+
+form{display:flex;gap:8px;margin-top:14px}
+input{
+  flex:1;background:var(--surface);border:1px solid var(--line);color:var(--mint);
+  font-family:inherit;font-size:15px;padding:12px 14px;border-radius:8px;
+}
+input::placeholder{color:var(--dim)}
+input:focus,button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+button{
+  background:var(--magenta);color:#0B1E26;border:0;border-radius:8px;cursor:pointer;
+  font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:14px;padding:12px 20px;
+}
+button:hover{background:#ff6ba0}
+
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{
+  background:transparent;color:var(--dim);border:1px solid var(--line);
+  font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:11px;
+  padding:6px 11px;border-radius:20px;
+}
+.chip:hover{color:var(--mint);border-color:var(--teal);background:transparent}
+
+footer{margin-top:34px;padding-top:20px;border-top:1px solid var(--line);
+  color:var(--dim);font-size:13px}
+footer b{color:var(--mint);font-weight:500}
+code{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--teal)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">IncodeVision · AI Internship · Task 01</div>
+  <h1>A chatbot that shows <em>why</em> it said that.</h1>
+  <p class="sub">Every reply below is retrieved, not generated. The bot scores your sentence
+  against its example phrases with TF-IDF and cosine similarity — and prints the score it used.</p>
+  <div class="stats">
+    <div class="stat"><b id="s-intents">—</b><span>intents</span></div>
+    <div class="stat"><b id="s-phrases">—</b><span>example phrases</span></div>
+    <div class="stat"><b id="s-thresh">—</b><span>confidence floor</span></div>
+  </div>
+</header>
+
+<main>
+  <div id="log" role="log" aria-live="polite"></div>
+  <form id="form" autocomplete="off">
+    <input id="input" placeholder="Ask about AI, ML, NLP — or how this bot works" aria-label="Your message">
+    <button type="submit">Send</button>
+  </form>
+  <div class="chips" id="chips"></div>
+</main>
+
+<footer>
+  <b>How the score works.</b> Each phrase becomes a TF-IDF vector; cosine similarity measures the
+  angle between your message and each one. That result is then scaled by how many of your words the
+  bot has actually seen before — without it, "how do I bake a cake" drops its unknown words, collapses
+  to "how", and matches "how are you" at a false 100%. Anything under the floor gets an honest
+  <code>no match</code> instead of a guess.
+  <br><br>Built by <b>Pardhasaradhi Menda</b> · the same logic runs in <code>chatbot.py</code>.
+</footer>
+
+</div>
+
+<script id="kb" type="application/json">{
+  "confidence_threshold": 0.38,
+  "intents": [
+    {
+      "tag": "greeting",
+      "patterns": [
+        "hi",
+        "hello",
+        "hey there",
+        "good morning",
+        "good evening",
+        "yo",
+        "hey",
+        "hi there",
+        "howdy",
+        "what's up"
+      ],
+      "responses": [
+        "Hey. Ask me anything about AI, machine learning or how chatbots like me work.",
+        "Hello. I answer questions about AI and NLP basics. Try 'what is NLP'.",
+        "Hi there. Type 'help' if you want to see what I can cover."
+      ]
+    },
+    {
+      "tag": "goodbye",
+      "patterns": [
+        "bye",
+        "goodbye",
+        "see you",
+        "see ya",
+        "quit",
+        "exit",
+        "talk later",
+        "catch you later"
+      ],
+      "responses": [
+        "Bye. Come back when you want to dig into more AI.",
+        "See you. Thanks for testing the bot.",
+        "Later. Good luck with your build."
+      ]
+    },
+    {
+      "tag": "thanks",
+      "patterns": [
+        "thanks",
+        "thank you",
+        "thanks a lot",
+        "appreciate it",
+        "thx",
+        "that helped",
+        "nice one"
+      ],
+      "responses": [
+        "Any time.",
+        "Glad that landed. What else?",
+        "Happy to help."
+      ]
+    },
+    {
+      "tag": "identity",
+      "patterns": [
+        "who are you",
+        "what are you",
+        "what is your name",
+        "your name",
+        "are you a robot",
+        "are you human",
+        "are you real",
+        "are you a real person",
+        "am i talking to a person",
+        "are you an actual human"
+      ],
+      "responses": [
+        "I'm a rule-based chatbot. No neural network here - I match your message against a set of example phrases and reply with the closest fit.",
+        "I'm a retrieval-based bot built with TF-IDF and cosine similarity. I don't generate text, I pick the best stored answer."
+      ]
+    },
+    {
+      "tag": "how_it_works",
+      "patterns": [
+        "how do you work",
+        "how were you built",
+        "what is under the hood",
+        "how do you understand me",
+        "what tech do you use",
+        "explain yourself",
+        "how do you pick a reply",
+        "how did you decide that answer",
+        "why did you give that answer",
+        "how did you choose that reply"
+      ],
+      "responses": [
+        "Three steps. I clean your message into tokens, turn it into a TF-IDF vector, then compare it against every example phrase using cosine similarity. The closest intent above my confidence threshold wins.",
+        "I score your sentence against ~90 stored example phrases. Each score is a cosine similarity between 0 and 1. If nothing clears the threshold, I say so instead of guessing."
+      ]
+    },
+    {
+      "tag": "about_ai",
+      "patterns": [
+        "what is ai",
+        "define artificial intelligence",
+        "explain ai",
+        "meaning of ai",
+        "what does ai mean",
+        "artificial intelligence"
+      ],
+      "responses": [
+        "Artificial intelligence is the field of building systems that perform tasks we'd call intelligent in a human: recognising speech, reading text, planning, deciding. It's an umbrella - machine learning is one branch of it.",
+        "AI is the broad goal: machines that reason, perceive and decide. Machine learning is the most successful method we have for getting there, and deep learning is a subset of that."
+      ]
+    },
+    {
+      "tag": "about_ml",
+      "patterns": [
+        "what is machine learning",
+        "explain ml",
+        "define machine learning",
+        "how does machine learning work",
+        "what is ml",
+        "difference between ai and ml"
+      ],
+      "responses": [
+        "Machine learning is programming by example. Instead of writing rules, you show the system labelled data and it fits a function that maps inputs to outputs. AI is the goal, ML is the method.",
+        "In ML you don't hand-code the logic. You give the model examples, it finds the pattern, and you measure whether that pattern generalises to data it has never seen."
+      ]
+    },
+    {
+      "tag": "about_nlp",
+      "patterns": [
+        "what is nlp",
+        "explain natural language processing",
+        "define nlp",
+        "what does nlp do",
+        "natural language processing",
+        "how do computers understand language"
+      ],
+      "responses": [
+        "NLP is how machines handle human language. The core problem is that text isn't numbers, so most of NLP is about turning words into vectors a model can work with - then classifying, translating or generating from there.",
+        "Natural Language Processing covers tokenising, tagging, parsing, classifying and generating text. Everything from spam filters to translation to this chatbot sits inside it."
+      ]
+    },
+    {
+      "tag": "about_tfidf",
+      "patterns": [
+        "what is tfidf",
+        "explain tf idf",
+        "how does tf-idf work",
+        "what is text vectorization",
+        "what is bag of words",
+        "how do you turn words into numbers"
+      ],
+      "responses": [
+        "TF-IDF weighs each word twice: term frequency rewards words that appear often in this document, inverse document frequency penalises words that appear in every document. So 'the' scores near zero and 'cosine' scores high.",
+        "Text vectorisation turns a sentence into a list of numbers. Bag of words just counts; TF-IDF counts and then discounts words that are common everywhere, which is why it separates documents better."
+      ]
+    },
+    {
+      "tag": "about_similarity",
+      "patterns": [
+        "what is cosine similarity",
+        "how do you compare sentences",
+        "explain cosine similarity",
+        "how do you measure similarity",
+        "what is a vector"
+      ],
+      "responses": [
+        "Cosine similarity measures the angle between two vectors, not their length. Two sentences pointing the same direction score near 1, unrelated ones near 0. Length independence is why it works for text of different sizes.",
+        "Each sentence becomes a point in high-dimensional space. Cosine similarity asks how aligned two of those points are - which is a better question for text than how far apart they are."
+      ]
+    },
+    {
+      "tag": "about_chatbots",
+      "patterns": [
+        "what is a chatbot",
+        "types of chatbots",
+        "how do chatbots work",
+        "rule based vs generative",
+        "what is a rule based chatbot",
+        "difference between chatbot types"
+      ],
+      "responses": [
+        "Two broad families. Retrieval-based bots like me pick the best answer from a fixed set - predictable, cheap, never hallucinate. Generative bots write new text with a language model - flexible, but they can be confidently wrong.",
+        "A chatbot maps an input utterance to a response. The interesting design choice is whether that response is selected from a list or generated token by token."
+      ]
+    },
+    {
+      "tag": "about_supervised",
+      "patterns": [
+        "what is supervised learning",
+        "supervised vs unsupervised",
+        "what is unsupervised learning",
+        "types of machine learning",
+        "what is classification",
+        "what is training data"
+      ],
+      "responses": [
+        "Supervised learning uses labelled data - each example comes with the right answer, and the model learns the mapping. Unsupervised learning gets no labels and looks for structure, like clusters. Reinforcement learning learns from reward signals instead.",
+        "Classification is supervised learning where the output is a category: spam or not spam, cat or dog. Regression is the same idea when the output is a number."
+      ]
+    },
+    {
+      "tag": "about_overfitting",
+      "patterns": [
+        "what is overfitting",
+        "why does my model fail on test data",
+        "what is underfitting",
+        "how do you evaluate a model",
+        "what is accuracy",
+        "what is f1 score",
+        "what is cross validation"
+      ],
+      "responses": [
+        "Overfitting is memorising the training set instead of learning the pattern - great training scores, poor test scores. You catch it by holding out data the model never sees during training.",
+        "Accuracy alone lies on imbalanced data. If 98% of messages are legitimate, a model that always says 'not spam' scores 98%. That's why precision, recall and F1 exist."
+      ]
+    },
+    {
+      "tag": "help",
+      "patterns": [
+        "help",
+        "what can you do",
+        "what can i ask",
+        "options",
+        "menu",
+        "commands",
+        "show me what you know"
+      ],
+      "responses": [
+        "I can explain: AI, machine learning, NLP, TF-IDF, cosine similarity, chatbot types, supervised learning, overfitting and model evaluation. Ask 'how do you work' to see my own internals.",
+        "Try any of these: 'what is NLP', 'explain TF-IDF', 'supervised vs unsupervised', 'what is overfitting', 'how do you work'."
+      ]
+    },
+    {
+      "tag": "creator",
+      "patterns": [
+        "who made you",
+        "who built you",
+        "who created you",
+        "who is your developer",
+        "who wrote this"
+      ],
+      "responses": [
+        "Built by Pardhasaradhi Menda as Task 1 of the IncodeVision Artificial Intelligence internship.",
+        "I'm an internship project - Task 1, AI track, IncodeVision. Source is on GitHub."
+      ]
+    },
+    {
+      "tag": "capability_limit",
+      "patterns": [
+        "what is the weather",
+        "book me a flight",
+        "what time is it",
+        "send an email",
+        "play music",
+        "what is the news today",
+        "call someone"
+      ],
+      "responses": [
+        "I can't do that one. I have no internet access and no tools - I only match text against my own knowledge base.",
+        "Out of scope for me. I'm a closed, offline bot: no live data, no actions, just stored answers about AI topics."
+      ]
+    },
+    {
+      "tag": "mood",
+      "patterns": [
+        "how are you",
+        "how are you doing",
+        "how is it going",
+        "you good",
+        "how do you feel"
+      ],
+      "responses": [
+        "Running fine - every reply takes about a millisecond. How can I help?",
+        "No state, no mood, always ready. What do you want to know?"
+      ]
+    }
+  ],
+  "fallback": [
+    "I'm not confident enough to answer that one. Try rephrasing, or type 'help' to see my topics.",
+    "That didn't match anything in my knowledge base strongly enough. I'd rather say so than guess. Type 'help' for what I do cover.",
+    "No good match. My best guess scored below my confidence threshold, so I'm passing. Ask me about AI, ML, NLP or how I work."
+  ]
+}
+</script>
+<script>
+(function(){
+"use strict";
+const KB = JSON.parse(document.getElementById('kb').textContent);
+const STOP = new Set(["a","an","the","is","are","am","was","were","be","been","do","does","did",
+  "of","to","in","on","for","and","or","it","its","this","that","i","me","my","you","your",
+  "please","can","could"]);
+
+function normalise(text){
+  const cleaned = text.toLowerCase().replace(/[^a-z0-9\s]/g,' ');
+  const out = [];
+  // \b\w\w+\b mirrors sklearn's default tokenizer, which ignores single characters
+  for(let w of (cleaned.match(/\b\w\w+\b/g) || [])){
+    if(STOP.has(w)) continue;
+    if(w.length>3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0,-1);
+    out.push(w);
+  }
+  return out;
+}
+function grams(tokens){
+  const g = tokens.slice();
+  for(let i=0;i<tokens.length-1;i++) g.push(tokens[i]+' '+tokens[i+1]);
+  return g;
+}
+
+// --- fit TF-IDF over the example phrases (mirrors sklearn: smooth idf, sublinear tf, l2) ---
+const corpus = [], owner = [];
+KB.intents.forEach((intent,i) => intent.patterns.forEach(p => {
+  corpus.push(grams(normalise(p))); owner.push(i);
+}));
+const df = new Map();
+corpus.forEach(doc => new Set(doc).forEach(t => df.set(t,(df.get(t)||0)+1)));
+const vocab = new Map(), idf = [];
+[...df.keys()].forEach(t => { vocab.set(t, idf.length); idf.push(Math.log((1+corpus.length)/(1+df.get(t)))+1); });
+const unigrams = new Set([...vocab.keys()].filter(t => !t.includes(' ')));
+
+function vectorise(tokens){
+  const counts = new Map();
+  tokens.forEach(t => { if(vocab.has(t)) counts.set(t,(counts.get(t)||0)+1); });
+  const vec = new Map(); let norm = 0;
+  counts.forEach((n,t) => {
+    const w = (1+Math.log(n)) * idf[vocab.get(t)];
+    vec.set(t,w); norm += w*w;
+  });
+  norm = Math.sqrt(norm) || 1;
+  vec.forEach((w,t) => vec.set(t,w/norm));
+  return vec;
+}
+const matrix = corpus.map(vectorise);
+
+function cosine(a,b){
+  let dot = 0, [small,big] = a.size < b.size ? [a,b] : [b,a];
+  small.forEach((w,t) => { if(big.has(t)) dot += w*big.get(t); });
+  return dot;
+}
+function coverage(tokens){
+  const words = tokens.filter(t => !t.includes(' '));
+  if(!words.length) return 0;
+  return words.filter(w => unigrams.has(w)).length / words.length;
+}
+
+function respond(message){
+  const tokens = grams(normalise(message));
+  const vec = vectorise(tokens);
+  let best = 0, top = -1;
+  matrix.forEach((row,i) => { const s = cosine(vec,row); if(s>best){best=s;top=i;} });
+  const score = best * coverage(tokens);
+  if(top < 0 || score < KB.confidence_threshold){
+    return { text: pick(KB.fallback), tag: 'no match', score };
+  }
+  const intent = KB.intents[owner[top]];
+  return { text: pick(intent.responses), tag: intent.tag, score };
+}
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+
+// --- rendering ---
+const log = document.getElementById('log');
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+function addYou(text){
+  log.insertAdjacentHTML('beforeend',
+    `<div class="turn you"><div class="who">you</div><div class="msg">${esc(text)}</div></div>`);
+  log.scrollTop = log.scrollHeight;
+}
+function addBot(reply){
+  const low = reply.tag === 'no match';
+  const pct = Math.round(reply.score*100);
+  log.insertAdjacentHTML('beforeend', `
+    <div class="turn bot">
+      <div class="who">bot</div>
+      <div class="msg">${esc(reply.text)}</div>
+      <div class="meter">
+        <span class="tag ${low?'none':''}">${esc(reply.tag)}</span>
+        <span class="bar"><span class="fill ${low?'low':''}"></span></span>
+        <span class="pct">${pct}%</span>
+      </div>
+    </div>`);
+  const fill = log.querySelector('.turn:last-child .fill');
+  requestAnimationFrame(() => { fill.style.width = Math.max(pct,2) + '%'; });
+  log.scrollTop = log.scrollHeight;
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  addYou(text);
+  setTimeout(() => addBot(respond(text)), 180);
+});
+
+const SAMPLES = ["what is NLP","how do you work","explain TF-IDF","supervised vs unsupervised",
+  "what is overfitting","how do I bake a cake"];
+document.getElementById('chips').innerHTML =
+  SAMPLES.map(s => `<button class="chip" type="button">${s}</button>`).join('');
+document.getElementById('chips').addEventListener('click', e => {
+  if(!e.target.classList.contains('chip')) return;
+  const text = e.target.textContent;
+  addYou(text);
+  setTimeout(() => addBot(respond(text)), 180);
+});
+
+document.getElementById('s-intents').textContent = KB.intents.length;
+document.getElementById('s-phrases').textContent = corpus.length;
+document.getElementById('s-thresh').textContent = KB.confidence_threshold.toFixed(2);
+addBot({ text: "Hey. I answer questions about AI, ML and NLP — and I'll show you the confidence score behind every reply. Try the buttons below, including the last one.", tag: 'greeting', score: 1 });
+})();
+</script>
+</body>
+</html>

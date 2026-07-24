@@ -1,0 +1,283 @@
+{
+  "confidence_threshold": 0.38,
+  "intents": [
+    {
+      "tag": "greeting",
+      "patterns": [
+        "hi",
+        "hello",
+        "hey there",
+        "good morning",
+        "good evening",
+        "yo",
+        "hey",
+        "hi there",
+        "howdy",
+        "what's up"
+      ],
+      "responses": [
+        "Hey. Ask me anything about AI, machine learning or how chatbots like me work.",
+        "Hello. I answer questions about AI and NLP basics. Try 'what is NLP'.",
+        "Hi there. Type 'help' if you want to see what I can cover."
+      ]
+    },
+    {
+      "tag": "goodbye",
+      "patterns": [
+        "bye",
+        "goodbye",
+        "see you",
+        "see ya",
+        "quit",
+        "exit",
+        "talk later",
+        "catch you later"
+      ],
+      "responses": [
+        "Bye. Come back when you want to dig into more AI.",
+        "See you. Thanks for testing the bot.",
+        "Later. Good luck with your build."
+      ]
+    },
+    {
+      "tag": "thanks",
+      "patterns": [
+        "thanks",
+        "thank you",
+        "thanks a lot",
+        "appreciate it",
+        "thx",
+        "that helped",
+        "nice one"
+      ],
+      "responses": [
+        "Any time.",
+        "Glad that landed. What else?",
+        "Happy to help."
+      ]
+    },
+    {
+      "tag": "identity",
+      "patterns": [
+        "who are you",
+        "what are you",
+        "what is your name",
+        "your name",
+        "are you a robot",
+        "are you human",
+        "are you real",
+        "are you a real person",
+        "am i talking to a person",
+        "are you an actual human"
+      ],
+      "responses": [
+        "I'm a rule-based chatbot. No neural network here - I match your message against a set of example phrases and reply with the closest fit.",
+        "I'm a retrieval-based bot built with TF-IDF and cosine similarity. I don't generate text, I pick the best stored answer."
+      ]
+    },
+    {
+      "tag": "how_it_works",
+      "patterns": [
+        "how do you work",
+        "how were you built",
+        "what is under the hood",
+        "how do you understand me",
+        "what tech do you use",
+        "explain yourself",
+        "how do you pick a reply",
+        "how did you decide that answer",
+        "why did you give that answer",
+        "how did you choose that reply"
+      ],
+      "responses": [
+        "Three steps. I clean your message into tokens, turn it into a TF-IDF vector, then compare it against every example phrase using cosine similarity. The closest intent above my confidence threshold wins.",
+        "I score your sentence against ~90 stored example phrases. Each score is a cosine similarity between 0 and 1. If nothing clears the threshold, I say so instead of guessing."
+      ]
+    },
+    {
+      "tag": "about_ai",
+      "patterns": [
+        "what is ai",
+        "define artificial intelligence",
+        "explain ai",
+        "meaning of ai",
+        "what does ai mean",
+        "artificial intelligence"
+      ],
+      "responses": [
+        "Artificial intelligence is the field of building systems that perform tasks we'd call intelligent in a human: recognising speech, reading text, planning, deciding. It's an umbrella - machine learning is one branch of it.",
+        "AI is the broad goal: machines that reason, perceive and decide. Machine learning is the most successful method we have for getting there, and deep learning is a subset of that."
+      ]
+    },
+    {
+      "tag": "about_ml",
+      "patterns": [
+        "what is machine learning",
+        "explain ml",
+        "define machine learning",
+        "how does machine learning work",
+        "what is ml",
+        "difference between ai and ml"
+      ],
+      "responses": [
+        "Machine learning is programming by example. Instead of writing rules, you show the system labelled data and it fits a function that maps inputs to outputs. AI is the goal, ML is the method.",
+        "In ML you don't hand-code the logic. You give the model examples, it finds the pattern, and you measure whether that pattern generalises to data it has never seen."
+      ]
+    },
+    {
+      "tag": "about_nlp",
+      "patterns": [
+        "what is nlp",
+        "explain natural language processing",
+        "define nlp",
+        "what does nlp do",
+        "natural language processing",
+        "how do computers understand language"
+      ],
+      "responses": [
+        "NLP is how machines handle human language. The core problem is that text isn't numbers, so most of NLP is about turning words into vectors a model can work with - then classifying, translating or generating from there.",
+        "Natural Language Processing covers tokenising, tagging, parsing, classifying and generating text. Everything from spam filters to translation to this chatbot sits inside it."
+      ]
+    },
+    {
+      "tag": "about_tfidf",
+      "patterns": [
+        "what is tfidf",
+        "explain tf idf",
+        "how does tf-idf work",
+        "what is text vectorization",
+        "what is bag of words",
+        "how do you turn words into numbers"
+      ],
+      "responses": [
+        "TF-IDF weighs each word twice: term frequency rewards words that appear often in this document, inverse document frequency penalises words that appear in every document. So 'the' scores near zero and 'cosine' scores high.",
+        "Text vectorisation turns a sentence into a list of numbers. Bag of words just counts; TF-IDF counts and then discounts words that are common everywhere, which is why it separates documents better."
+      ]
+    },
+    {
+      "tag": "about_similarity",
+      "patterns": [
+        "what is cosine similarity",
+        "how do you compare sentences",
+        "explain cosine similarity",
+        "how do you measure similarity",
+        "what is a vector"
+      ],
+      "responses": [
+        "Cosine similarity measures the angle between two vectors, not their length. Two sentences pointing the same direction score near 1, unrelated ones near 0. Length independence is why it works for text of different sizes.",
+        "Each sentence becomes a point in high-dimensional space. Cosine similarity asks how aligned two of those points are - which is a better question for text than how far apart they are."
+      ]
+    },
+    {
+      "tag": "about_chatbots",
+      "patterns": [
+        "what is a chatbot",
+        "types of chatbots",
+        "how do chatbots work",
+        "rule based vs generative",
+        "what is a rule based chatbot",
+        "difference between chatbot types"
+      ],
+      "responses": [
+        "Two broad families. Retrieval-based bots like me pick the best answer from a fixed set - predictable, cheap, never hallucinate. Generative bots write new text with a language model - flexible, but they can be confidently wrong.",
+        "A chatbot maps an input utterance to a response. The interesting design choice is whether that response is selected from a list or generated token by token."
+      ]
+    },
+    {
+      "tag": "about_supervised",
+      "patterns": [
+        "what is supervised learning",
+        "supervised vs unsupervised",
+        "what is unsupervised learning",
+        "types of machine learning",
+        "what is classification",
+        "what is training data"
+      ],
+      "responses": [
+        "Supervised learning uses labelled data - each example comes with the right answer, and the model learns the mapping. Unsupervised learning gets no labels and looks for structure, like clusters. Reinforcement learning learns from reward signals instead.",
+        "Classification is supervised learning where the output is a category: spam or not spam, cat or dog. Regression is the same idea when the output is a number."
+      ]
+    },
+    {
+      "tag": "about_overfitting",
+      "patterns": [
+        "what is overfitting",
+        "why does my model fail on test data",
+        "what is underfitting",
+        "how do you evaluate a model",
+        "what is accuracy",
+        "what is f1 score",
+        "what is cross validation"
+      ],
+      "responses": [
+        "Overfitting is memorising the training set instead of learning the pattern - great training scores, poor test scores. You catch it by holding out data the model never sees during training.",
+        "Accuracy alone lies on imbalanced data. If 98% of messages are legitimate, a model that always says 'not spam' scores 98%. That's why precision, recall and F1 exist."
+      ]
+    },
+    {
+      "tag": "help",
+      "patterns": [
+        "help",
+        "what can you do",
+        "what can i ask",
+        "options",
+        "menu",
+        "commands",
+        "show me what you know"
+      ],
+      "responses": [
+        "I can explain: AI, machine learning, NLP, TF-IDF, cosine similarity, chatbot types, supervised learning, overfitting and model evaluation. Ask 'how do you work' to see my own internals.",
+        "Try any of these: 'what is NLP', 'explain TF-IDF', 'supervised vs unsupervised', 'what is overfitting', 'how do you work'."
+      ]
+    },
+    {
+      "tag": "creator",
+      "patterns": [
+        "who made you",
+        "who built you",
+        "who created you",
+        "who is your developer",
+        "who wrote this"
+      ],
+      "responses": [
+        "Built by Pardhasaradhi Menda as Task 1 of the IncodeVision Artificial Intelligence internship.",
+        "I'm an internship project - Task 1, AI track, IncodeVision. Source is on GitHub."
+      ]
+    },
+    {
+      "tag": "capability_limit",
+      "patterns": [
+        "what is the weather",
+        "book me a flight",
+        "what time is it",
+        "send an email",
+        "play music",
+        "what is the news today",
+        "call someone"
+      ],
+      "responses": [
+        "I can't do that one. I have no internet access and no tools - I only match text against my own knowledge base.",
+        "Out of scope for me. I'm a closed, offline bot: no live data, no actions, just stored answers about AI topics."
+      ]
+    },
+    {
+      "tag": "mood",
+      "patterns": [
+        "how are you",
+        "how are you doing",
+        "how is it going",
+        "you good",
+        "how do you feel"
+      ],
+      "responses": [
+        "Running fine - every reply takes about a millisecond. How can I help?",
+        "No state, no mood, always ready. What do you want to know?"
+      ]
+    }
+  ],
+  "fallback": [
+    "I'm not confident enough to answer that one. Try rephrasing, or type 'help' to see my topics.",
+    "That didn't match anything in my knowledge base strongly enough. I'd rather say so than guess. Type 'help' for what I do cover.",
+    "No good match. My best guess scored below my confidence threshold, so I'm passing. Ask me about AI, ML, NLP or how I work."
+  ]
+}
